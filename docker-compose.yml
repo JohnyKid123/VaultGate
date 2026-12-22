@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: vaultgate
+      POSTGRES_PASSWORD: vaultgate
+      POSTGRES_DB: vaultgate
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vaultgate -d vaultgate"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - vaultgate_pg:/var/lib/postgresql/data
+
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      VAULTGATE_DATABASE_URL: postgresql+asyncpg://vaultgate:vaultgate@db:5432/vaultgate
+      VAULTGATE_MASTER_KEY: ${VAULTGATE_MASTER_KEY:?Set VAULTGATE_MASTER_KEY to a base64-encoded 32-byte key}
+      VAULTGATE_BOOTSTRAP_TOKEN: ${VAULTGATE_BOOTSTRAP_TOKEN:?Set VAULTGATE_BOOTSTRAP_TOKEN}
+      VAULTGATE_ALLOW_DEV_DEFAULTS: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  vaultgate_pg:
